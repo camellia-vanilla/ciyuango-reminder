@@ -622,8 +622,10 @@
       function loadSettings() {
         const params = new URLSearchParams(window.location.search);
         const urlTime = parseTimeValue(params.get("time"));
-        const urlWarmup = Number(params.get("warmup"));
-        const urlWarn = Number(params.get("warn"));
+        const hasUrlWarmup = params.has("warmup");
+        const hasUrlWarn = params.has("warn");
+        const urlWarmup = hasUrlWarmup ? Number(params.get("warmup")) : NaN;
+        const urlWarn = hasUrlWarn ? Number(params.get("warn")) : NaN;
 
         let savedTime = null;
         try {
@@ -906,7 +908,7 @@
 
       function resetReminderAfterEdit() {
         targetMs = readTargetMs();
-        if (active || alarmTimer !== null) {
+        if (active || alarmTimer !== null || firedTime) {
           active = false;
           if (alarmTimer !== null) {
             window.clearInterval(alarmTimer);
@@ -922,6 +924,7 @@
           startBtn.textContent = "开启声音提醒";
           setStatus("尚未开启提醒");
           setMessage("时间或提醒设置已更改，请重新点击“开启声音提醒”。", "warn");
+          document.title = "次元Go预约 · 时间提醒";
         }
         saveSettings();
         tick();
