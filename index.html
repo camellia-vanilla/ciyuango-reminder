@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="次元Go预约小程序的时间提醒工具，仅提供倒计时和声音提醒。">
+  <title>次元Go预约 · 时间提醒</title>
+  <style>
+    :root {
+      --bg: #080c18;
+      --bg-soft: #10172b;
+      --card: rgba(19, 27, 50, 0.82);
+      --card-border: rgba(255, 255, 255, 0.1);
+      --text: #f5f7ff;
+      --muted: #9ca8c7;
+      --accent: #ffca66;
+      --accent-strong: #ff9e3d;
+      --good: #61e6a4;
+      --danger: #ff6b7a;
+      --shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+      --radius: 24px;
+      --font: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-height: 100%;
+      background: var(--bg);
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--text);
+      font-family: var(--font);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(80, 117, 255, 0.26), transparent 36rem),
+        radial-gradient(circle at 88% 18%, rgba(255, 158, 61, 0.2), transparent 34rem),
+        linear-gradient(160deg, #070b16 0%, #0c1328 58%, #101735 100%);
+      background-attachment: fixed;
+      padding: max(22px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      width: min(760px, 100%);
+      max-width: 100%;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+
+    .hero,
+    .panel,
+    .steps {
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 28px 22px 26px;
+      text-align: center;
+    }
+
+    .hero::before,
+    .hero::after {
+      position: absolute;
+      border-radius: 50%;
+      content: "";
+      pointer-events: none;
+      filter: blur(2px);
+    }
+
+    .hero::before {
+      top: -110px;
+      left: -80px;
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, rgba(92, 128, 255, 0.36), transparent 68%);
+    }
+
+    .hero::after {
+      right: -100px;
+      bottom: -150px;
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, rgba(255, 170, 73, 0.28), transparent 68%);
+    }
+
+    .brand-row {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand {
+      margin: 0;
+      font-size: clamp(22px, 5vw, 32px);
+      letter-spacing: -0.03em;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid rgba(255, 202, 102, 0.28);
+      border-radius: 999px;
+      color: var(--accent);
+      background: rgba(255, 202, 102, 0.08);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .eyebrow {
+      position: relative;
+      z-index: 1;
+      margin: 10px 0 18px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+
+    .countdown {
+      position: relative;
+      z-index: 1;
+      max-width: 100%;
+      min-height: 1.15em;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(34px, 10.5vw, 96px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.06em;
+      white-space: nowrap;
+      text-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .countdown.finished {
+      color: var(--danger);
+      animation: glow 1s ease-in-out infinite alternate;
+    }
+
+    @keyframes glow {
+      from {
+        text-shadow: 0 0 18px rgba(255, 107, 122, 0.32);
+      }
+      to {
+        text-shadow: 0 0 42px rgba(255, 107, 122, 0.85);
+      }
+    }
+
+    .time-label {
+      position: relative;
+      z-index: 1;
+      min-height: 1.5em;
+      margin: 14px 0 16px;
+      color: #dbe2fb;
+      font-size: 14px;
+    }
+
+    .status-row {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 13px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #67718f;
+    }
+
+    .dot.active {
+      background: var(--good);
+      box-shadow: 0 0 0 4px rgba(97, 230, 164, 0.14);
+    }
+
+    .dot.warning {
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(255, 202, 102, 0.16);
+    }
+
+    .dot.danger {
+      background: var(--danger);
+      box-shadow: 0 0 0 4px rgba(255, 107, 122, 0.16);
+    }
+
+    .panel {
+      display: grid;
+      gap: 15px;
+      padding: 20px;
+    }
+
+    label {
+      display: grid;
+      gap: 8px;
+      color: #dbe2fb;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    input[type="datetime-local"],
+    input[type="number"] {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      outline: none;
+      color: var(--text);
+      background: rgba(5, 9, 20, 0.55);
+      padding: 0 13px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    input[type="datetime-local"]:focus,
+    input[type="number"]:focus {
+      border-color: rgba(255, 202, 102, 0.7);
+      box-shadow: 0 0 0 4px rgba(255, 202, 102, 0.12);
+    }
+
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      opacity: 0.88;
+      filter: invert(1);
+    }
+
+    .advanced {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.025);
+      padding: 0 14px;
+    }
+
+    .advanced summary {
+      cursor: pointer;
+      padding: 13px 0;
+      color: var(--muted);
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .advanced-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding: 2px 0 14px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 10px;
+    }
+
+    .primary,
+    .secondary,
+    .text-btn {
+      min-height: 50px;
+      border: 0;
+      border-radius: 14px;
+      cursor: pointer;
+      font-weight: 750;
+      transition: transform 0.12s ease, opacity 0.18s ease, background 0.18s ease;
+    }
+
+    .primary {
+      color: #271604;
+      background: linear-gradient(135deg, #ffd77c, #ffad4f);
+      box-shadow: 0 12px 30px rgba(255, 158, 61, 0.22);
+    }
+
+    .secondary {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .primary:hover,
+    .secondary:hover,
+    .text-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary:active,
+    .secondary:active,
+    .text-btn:active {
+      transform: translateY(1px);
+    }
+
+    .primary:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+      transform: none;
+    }
+
+    .sub-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .text-btn {
+      min-height: 40px;
+      padding: 0 10px;
+      color: #cdd7f8;
+      background: transparent;
+      font-size: 13px;
+      text-decoration: underline;
+      text-decoration-color: rgba(205, 215, 248, 0.32);
+      text-underline-offset: 4px;
+    }
+
+    .text-btn.danger {
+      color: var(--danger);
+    }
+
+    .message {
+      min-height: 1.5em;
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .message.good {
+      color: var(--good);
+    }
+
+    .message.warn {
+      color: var(--accent);
+    }
+
+    .message.danger {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .steps {
+      padding: 20px 22px;
+    }
+
+    .steps h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .steps ol {
+      display: grid;
+      gap: 9px;
+      margin: 0;
+      padding-left: 22px;
+      color: #c9d3ee;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    footer {
+      padding: 0 8px;
+      color: #7f8aa9;
+      font-size: 12px;
+      line-height: 1.65;
+      text-align: center;
+    }
+
+    body.alarm .hero {
+      border-color: rgba(255, 107, 122, 0.62);
+      box-shadow: 0 24px 90px rgba(255, 107, 122, 0.22);
+    }
+
+    @media (max-width: 540px) {
+      body {
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+
+      .hero {
+        padding: 24px 16px 22px;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      .advanced-grid,
+      .actions {
+        grid-template-columns: 1fr;
+      }
+
+      .sub-actions {
+        justify-content: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="brand-row">
+        <h1 class="brand" id="page-title">次元Go预约提醒</h1>
+        <span class="badge">非官方 · 仅提醒</span>
+      </div>
+      <p class="eyebrow">CiyuanGo Reservation Reminder</p>
+      <div class="countdown" id="countdown" aria-live="polite">--:--:--</div>
+      <p class="time-label" id="timeLabel">请先设置开售时间</p>
+      <div class="status-row" aria-live="polite">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">尚未开启提醒</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="提醒设置">
+      <label for="target">
+        开售时间（手机或电脑当前时区）
+        <input id="target" type="datetime-local" step="60">
+      </label>
+
+      <details class="advanced">
+        <summary>高级设置</summary>
+        <div class="advanced-grid">
+          <label for="warmupMin">
+            提前准备提醒（分钟）
+            <input id="warmupMin" type="number" min="0" max="30" step="1" value="2" inputmode="numeric">
+          </label>
+          <label for="warnSec">
+            最后提醒（秒）
+            <input id="warnSec" type="number" min="0" max="60" step="1" value="10" inputmode="numeric">
+          </label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button class="primary" id="startBtn" type="button">开启声音提醒</button>
+        <button class="secondary" id="testBtn" type="button">测试声音</button>
+      </div>
+
+      <div class="sub-actions">
+        <button class="text-btn" id="copyBtn" type="button">复制带时间的分享链接</button>
+        <button class="text-btn danger" id="stopBtn" type="button" hidden>停止响铃</button>
+      </div>
+
+      <p class="message" id="message" role="status"></p>
+    </section>
+
+    <section class="steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">到点前请准备好</h2>
+      <ol>
+        <li>提前打开并登录“次元Go预约”小程序，进入预约页面。</li>
+        <li>保持本页面在前台、屏幕常亮，并允许页面播放声音。</li>
+        <li>倒计时归零后，本页只负责响铃提醒；预约和提交需要手动完成。</li>
+      </ol>
+    </section>
+
+    <footer>
+      本页面是个人时间提醒工具，与“次元Go”官方无关。它不读取账号信息，不自动刷新，不自动预约或提交。
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const countdownEl = $("countdown");
+      const timeLabelEl = $("timeLabel");
+      const statusDot = $("statusDot");
+      const statusText = $("statusText");
+      const targetInput = $("target");
+      const warmupInput = $("warmupMin");
+      const warnInput = $("warnSec");
+      const startBtn = $("startBtn");
+      const testBtn = $("testBtn");
+      const copyBtn = $("copyBtn");
+      const stopBtn = $("stopBtn");
+      const messageEl = $("message");
+
+      const STORAGE_TARGET = "ciyuango-reminder-target";
+      const STORAGE_WARMUP = "ciyuango-reminder-warmup";
+      const STORAGE_WARN = "ciyuango-reminder-warn";
+
+      let audioContext = null;
+      let masterGain = null;
+      let wakeLock = null;
+      let active = false;
+      let targetMs = null;
+      let firedWarmup = false;
+      let firedWarning = false;
+      let firedTime = false;
+      let alarmTimer = null;
+      let alarmBeats = 0;
+
+      const pad = (value) => String(value).padStart(2, "0");
+
+      function parseTimeValue(raw) {
+        if (!raw) return null;
+        const normalized = String(raw).trim().replace(" ", "T");
+        const parsed = new Date(normalized);
+        return Number.isFinite(parsed.getTime()) ? parsed : null;
+      }
+
+      function toInputValue(ms) {
+        const date = new Date(ms);
+        return [
+          date.getFullYear(),
+          "-",
+          pad(date.getMonth() + 1),
+          "-",
+          pad(date.getDate()),
+          "T",
+          pad(date.getHours()),
+          ":",
+          pad(date.getMinutes())
+        ].join("");
+      }
+
+      function formatDate(ms) {
+        const date = new Date(ms);
+        return [
+          date.getFullYear(),
+          "年",
+          date.getMonth() + 1,
+          "月",
+          date.getDate(),
+          "日 ",
+          pad(date.getHours()),
+          ":",
+          pad(date.getMinutes())
+        ].join("");
+      }
+
+      function formatCountdown(ms) {
+        const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        const clock = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+        return days > 0 ? `${days}天 ${clock}` : clock;
+      }
+
+      function setMessage(text, tone = "") {
+        messageEl.textContent = text;
+        messageEl.className = "message" + (tone ? ` ${tone}` : "");
+      }
+
+      function setStatus(text, tone = "") {
+        statusText.textContent = text;
+        statusDot.className = "dot" + (tone ? ` ${tone}` : "");
+      }
+
+      function getWarmupMs() {
+        const minutes = Number(warmupInput.value);
+        if (!Number.isFinite(minutes) || minutes < 0) return 2 * 60 * 1000;
+        return Math.min(minutes, 30) * 60 * 1000;
+      }
+
+      function getWarningMs() {
+        const seconds = Number(warnInput.value);
+        if (!Number.isFinite(seconds) || seconds < 0) return 10 * 1000;
+        return Math.min(seconds, 60) * 1000;
+      }
+
+      function readTargetMs() {
+        const parsed = parseTimeValue(targetInput.value);
+        return parsed ? parsed.getTime() : null;
+      }
+
+      function saveSettings() {
+        try {
+          if (targetInput.value) localStorage.setItem(STORAGE_TARGET, targetInput.value);
+          localStorage.setItem(STORAGE_WARMUP, String(warmupInput.value));
+          localStorage.setItem(STORAGE_WARN, String(warnInput.value));
+        } catch {
+          // Local storage may be disabled in private browsing.
+        }
+      }
+
+      function loadSettings() {
+        const params = new URLSearchParams(window.location.search);
+        const urlTime = parseTimeValue(params.get("time"));
+        const urlWarmup = Number(params.get("warmup"));
+        const urlWarn = Number(params.get("warn"));
+
+        let savedTime = null;
+        try {
+          savedTime = localStorage.getItem(STORAGE_TARGET);
+        } catch {
+          savedTime = null;
+        }
+
+        const chosenTime = urlTime || parseTimeValue(savedTime);
+        if (chosenTime) {
+          targetInput.value = toInputValue(chosenTime.getTime());
+        }
+
+        if (Number.isFinite(urlWarmup) && urlWarmup >= 0) {
+          warmupInput.value = String(Math.min(urlWarmup / 60, 30));
+        } else {
+          try {
+            const savedWarmup = localStorage.getItem(STORAGE_WARMUP);
+            if (savedWarmup !== null) warmupInput.value = savedWarmup;
+          } catch {
+            // Ignore storage access errors.
+          }
+        }
+
+        if (Number.isFinite(urlWarn) && urlWarn >= 0) {
+          warnInput.value = String(Math.min(urlWarn, 60));
+        } else {
+          try {
+            const savedWarn = localStorage.getItem(STORAGE_WARN);
+            if (savedWarn !== null) warnInput.value = savedWarn;
+          } catch {
+            // Ignore storage access errors.
+          }
+        }
+
+        targetMs = readTargetMs();
+      }
+
+      function ensureAudio() {
+        if (!audioContext) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          audioContext = new AudioCtx();
+          masterGain = audioContext.createGain();
+          masterGain.gain.value = 0.36;
+          masterGain.connect(audioContext.destination);
+        }
+        return audioContext;
+      }
+
+      async function unlockAudio() {
+        const ctx = ensureAudio();
+        if (!ctx) {
+          setMessage("当前浏览器不支持页面声音，请保持页面在前台并开启系统通知。", "warn");
+          return false;
+        }
+        if (ctx.state === "suspended") {
+          try {
+            await ctx.resume();
+          } catch {
+            setMessage("请再点一次“开启声音提醒”，允许页面播放声音。", "warn");
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function playNotes(notes) {
+        const ctx = ensureAudio();
+        if (!ctx || !masterGain) return;
+        let cursor = ctx.currentTime + 0.025;
+
+        notes.forEach(({ frequency, duration, gap = 0.07, volume = 0.52 }) => {
+          const oscillator = ctx.createOscillator();
+          const envelope = ctx.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.value = frequency;
+          envelope.gain.setValueAtTime(0.0001, cursor);
+          envelope.gain.exponentialRampToValueAtTime(volume, cursor + 0.015);
+          envelope.gain.exponentialRampToValueAtTime(0.0001, cursor + duration);
+          oscillator.connect(envelope);
+          envelope.connect(masterGain);
+          oscillator.start(cursor);
+          oscillator.stop(cursor + duration + 0.025);
+          cursor += duration + gap;
+        });
+      }
+
+      function playWarmupTone() {
+        playNotes([{ frequency: 660, duration: 0.18, gap: 0.06 }]);
+      }
+
+      function playWarningTone() {
+        playNotes([
+          { frequency: 880, duration: 0.16, gap: 0.08 },
+          { frequency: 880, duration: 0.16, gap: 0.06 }
+        ]);
+      }
+
+      function playAlarmPattern() {
+        playNotes([
+          { frequency: 1040, duration: 0.22, gap: 0.04, volume: 0.72 },
+          { frequency: 1040, duration: 0.22, gap: 0.04, volume: 0.72 },
+          { frequency: 1320, duration: 0.34, gap: 0.06, volume: 0.78 }
+        ]);
+      }
+
+      function showNotification(title, body) {
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+        try {
+          new Notification(title, { body });
+        } catch {
+          // Notification can fail in some embedded browsers.
+        }
+      }
+
+      async function requestNotifications() {
+        if (!("Notification" in window)) return;
+        if (Notification.permission === "default") {
+          try {
+            await Notification.requestPermission();
+          } catch {
+            // Ignore permission request errors.
+          }
+        }
+      }
+
+      async function acquireWakeLock() {
+        if (!("wakeLock" in navigator)) return;
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+        } catch {
+          wakeLock = null;
+        }
+      }
+
+      function vibrate(pattern) {
+        if ("vibrate" in navigator) {
+          try {
+            navigator.vibrate(pattern);
+          } catch {
+            // Vibration is optional.
+          }
+        }
+      }
+
+      function stopAlarm() {
+        if (alarmTimer !== null) {
+          window.clearInterval(alarmTimer);
+          alarmTimer = null;
+        }
+        alarmBeats = 0;
+        document.body.classList.remove("alarm");
+        stopBtn.hidden = true;
+        if (firedTime) {
+          setStatus("时间已到，请手动预约", "danger");
+          setMessage("响铃已停止。倒计时归零后，请立即前往“次元Go预约”小程序手动提交。", "warn");
+        }
+      }
+
+      function startAlarm() {
+        firedTime = true;
+        active = false;
+        document.body.classList.add("alarm");
+        countdownEl.textContent = "00:00:00";
+        countdownEl.classList.add("finished");
+        setStatus("时间到！请手动预约", "danger");
+        setMessage("时间到！请立即打开“次元Go预约”小程序，手动刷新并提交。", "danger");
+        startBtn.textContent = "重新开启提醒";
+        stopBtn.hidden = false;
+        document.title = "到点了！次元Go预约";
+
+        playAlarmPattern();
+        vibrate([300, 120, 300, 120, 650]);
+        showNotification("次元Go预约时间到", "请立即打开预约小程序并手动提交。");
+
+        alarmBeats = 1;
+        alarmTimer = window.setInterval(() => {
+          alarmBeats += 1;
+          if (alarmBeats >= 24) {
+            stopAlarm();
+            return;
+          }
+          playAlarmPattern();
+          vibrate([280, 120, 280]);
+          showNotification("次元Go预约时间到", "请立即打开预约小程序并手动提交。");
+        }, 2500);
+      }
+
+      function tick() {
+        if (!targetMs) {
+          countdownEl.textContent = "--:--:--";
+          timeLabelEl.textContent = "请先设置开售时间";
+          return;
+        }
+
+        const now = Date.now();
+        const remaining = targetMs - now;
+        countdownEl.textContent = formatCountdown(remaining);
+        timeLabelEl.textContent = `目标：${formatDate(targetMs)}`;
+
+        if (!active || firedTime) return;
+
+        countdownEl.classList.toggle("finished", remaining <= 0);
+
+        const warmupMs = getWarmupMs();
+        const warningMs = getWarningMs();
+
+        if (remaining <= warmupMs && !firedWarmup) {
+          firedWarmup = true;
+          playWarmupTone();
+          vibrate(160);
+          setStatus("准备阶段", "warning");
+          setMessage("进入准备阶段：请现在打开并登录“次元Go预约”小程序，停在预约页面。", "warn");
+          showNotification("准备打开次元Go预约", "请进入小程序并停在预约页面。");
+        }
+
+        if (remaining <= warningMs && !firedWarning) {
+          firedWarning = true;
+          playWarningTone();
+          vibrate([150, 80, 150]);
+          setStatus("最后提醒", "warning");
+          setMessage("最后提醒：准备好刷新，预约和提交必须在页面归零后手动完成。", "warn");
+          showNotification("马上到预约时间", "准备好手动刷新并预约。");
+        }
+
+        if (remaining <= 0 && !firedTime) {
+          startAlarm();
+        }
+      }
+
+      async function startReminder() {
+        targetMs = readTargetMs();
+        if (!targetMs) {
+          setMessage("请先选择开售时间。", "warn");
+          targetInput.focus();
+          return;
+        }
+
+        const remaining = targetMs - Date.now();
+        if (remaining <= 1500) {
+          setMessage("这个时间已经过去或即将过去，请重新选择一个未来时间。", "danger");
+          return;
+        }
+
+        if (getWarningMs() > getWarmupMs()) {
+          setMessage("“最后提醒”不能大于“提前准备提醒”的时间。", "warn");
+          return;
+        }
+
+        const audioReady = await unlockAudio();
+        await requestNotifications();
+        await acquireWakeLock();
+
+        active = true;
+        firedWarmup = false;
+        firedWarning = false;
+        firedTime = false;
+        alarmBeats = 0;
+        if (alarmTimer !== null) {
+          window.clearInterval(alarmTimer);
+          alarmTimer = null;
+        }
+
+        document.body.classList.remove("alarm");
+        countdownEl.classList.remove("finished");
+        stopBtn.hidden = true;
+        startBtn.textContent = "提醒已开启";
+        setStatus("提醒已开启", "active");
+        setMessage(
+          audioReady
+            ? "提醒已开启。请保持此页面在前台并允许声音；到点后需要手动进入小程序提交。"
+            : "倒计时已开启，但页面声音不可用；请保持页面在前台。",
+          audioReady ? "good" : "warn"
+        );
+        saveSettings();
+        playNotes([{ frequency: 720, duration: 0.12, gap: 0.04 }]);
+        tick();
+      }
+
+      function resetReminderAfterEdit() {
+        targetMs = readTargetMs();
+        if (active || alarmTimer !== null) {
+          active = false;
+          if (alarmTimer !== null) {
+            window.clearInterval(alarmTimer);
+            alarmTimer = null;
+          }
+          firedWarmup = false;
+          firedWarning = false;
+          firedTime = false;
+          alarmBeats = 0;
+          document.body.classList.remove("alarm");
+          countdownEl.classList.remove("finished");
+          stopBtn.hidden = true;
+          startBtn.textContent = "开启声音提醒";
+          setStatus("尚未开启提醒");
+          setMessage("时间或提醒设置已更改，请重新点击“开启声音提醒”。", "warn");
+        }
+        saveSettings();
+        tick();
+      }
+
+      function buildShareUrl() {
+        const selectedTarget = readTargetMs();
+        if (!selectedTarget) return null;
+
+        const url = new URL(window.location.href);
+        url.search = "";
+        url.searchParams.set("time", toInputValue(selectedTarget));
+        url.searchParams.set("warmup", String(Math.round(getWarmupMs() / 1000)));
+        url.searchParams.set("warn", String(Math.round(getWarningMs() / 1000)));
+        return url.toString();
+      }
+
+      async function copyShareUrl() {
+        const shareUrl = buildShareUrl();
+        if (!shareUrl) {
+          setMessage("请先设置开售时间，再复制分享链接。", "warn");
+          return;
+        }
+
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          setMessage("已复制带时间的分享链接，可以直接发给朋友。", "good");
+        } catch {
+          window.prompt("请复制下面的分享链接：", shareUrl);
+          setMessage("浏览器没有自动复制，请在弹窗中手动复制链接。", "warn");
+        }
+      }
+
+      startBtn.addEventListener("click", startReminder);
+      testBtn.addEventListener("click", async () => {
+        const ready = await unlockAudio();
+        if (!ready) return;
+        playNotes([
+          { frequency: 660, duration: 0.13, gap: 0.07 },
+          { frequency: 880, duration: 0.18, gap: 0.04 }
+        ]);
+        setMessage("声音测试完成。请确认设备音量和页面静音状态。", "good");
+      });
+      copyBtn.addEventListener("click", copyShareUrl);
+      stopBtn.addEventListener("click", stopAlarm);
+
+      targetInput.addEventListener("change", resetReminderAfterEdit);
+      warmupInput.addEventListener("change", resetReminderAfterEdit);
+      warnInput.addEventListener("change", resetReminderAfterEdit);
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          if (active) acquireWakeLock();
+          tick();
+        }
+      });
+
+      loadSettings();
+      tick();
+      window.setInterval(tick, 250);
+    })();
+  </script>
+</body>
+</html>
